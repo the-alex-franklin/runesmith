@@ -1,4 +1,4 @@
-import 'virtual:windi.css';
+import 'virtual:uno.css';
 import { useState } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 

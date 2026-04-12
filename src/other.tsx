@@ -1,4 +1,4 @@
-import 'virtual:windi.css';
+import 'virtual:uno.css';
 import { hydrateRoot } from 'react-dom/client';
 import { z } from 'zod';
 

@@ -3,7 +3,7 @@ import fs from "node:fs";
 
 import React from "react";
 import react from "@vitejs/plugin-react";
-import windi from "vite-plugin-windicss";
+import UnoCSS from "unocss/vite";
 import { createServer, defineConfig, type PluginOption } from "vite";
 import { renderToString } from "react-dom/server";
 import { env } from './env';
@@ -19,14 +19,14 @@ const entry_point_regex = /^src\/([a-zA-Z0-9/_-]+)\.tsx$/;
 const vite = await createServer({
   configFile: false,
   root: process.cwd(),
-  plugins: [react(), windi({ config: "windi.config.ts" })],
+  plugins: [react(), UnoCSS({ configFile: "uno.config.ts" })],
   server: { middlewareMode: true, hmr: false },
 });
 
 export default defineConfig({
   plugins: [
     react(),
-    windi({ config: "windi.config.ts" }),
+    UnoCSS({ configFile: "uno.config.ts" }),
     devServer(),
     ...entry_points.map(buildProductionFile),
   ],
@@ -48,17 +48,18 @@ export default defineConfig({
         entryFileNames: "assets/[name].js",
         chunkFileNames: "assets/[name].js",
         assetFileNames: "assets/[name].[ext]",
-        manualChunks(id, meta) {
+        manualChunks(id) {
           if (id.includes("node_modules/")) {
+            if (id.includes("/react/") || id.includes("/react-dom/") || id.includes("/scheduler/")) return "react";
+            if (id.includes("/d3/") || id.includes("/d3-")) return "d3";
             return "vendor";
-            // return "node_modules/" + id.split("node_modules/").at(-1)?.split("/")[0];
           }
 
           if (id.includes("src/")) {
             return id.split("src/").at(-1)?.replace(/\.[jt]sx?$/, "");
           }
 
-          if (id.includes("@windicss/windi.css")) return "index";
+          if (id.includes("uno.css")) return "index";
         },
       },
       onwarn(warning, warn) {
@@ -89,7 +90,7 @@ function buildProductionFile(entry_point: string): PluginOption {
             <meta charset="UTF-8" />
             <meta name="viewport" content="width=device-width, initial-scale=1.0" />
             <title>${title[0]?.toUpperCase() + title.slice(1)} Micro-Frontend</title>
-            <link rel="stylesheet" crossorigin href="${env.RUNESMITH_URL}/assets/index.css" />
+            <link rel="stylesheet" crossorigin href="${env.RUNESMITH_URL}/assets/__uno.css" />
             <script type="module" crossorigin src="${env.RUNESMITH_URL}/assets/${module_name}.js" defer></script>
             <!--injectable-->
           </head>
@@ -116,10 +117,15 @@ function devServer(): PluginOption {
     transformIndexHtml: {
       async handler(html, { originalUrl }) {
         if (originalUrl === "/") throw new Error("Do you actually have a root route?");
+        if (originalUrl === ("/.well-known/appspecific/com.chrome.devtools.json")) return originalUrl;
+
         const { default: App } = await vite.ssrLoadModule(`src${originalUrl}.tsx`);
         const appHtml = renderToString(React.createElement(App));
 
-        html = html.replace('<!--injectable-->', `<script type="module" src="src${originalUrl}.tsx"></script>`);
+        html = html.replace('<!--injectable-->', `
+          <script>window.__INITIAL_DATA__ = JSON.stringify({ blah: "blah" })</script>
+          <script type="module" src="src${originalUrl}.tsx"></script>
+        `);
         return html.replace('<!--content-->', appHtml);
       },
     },

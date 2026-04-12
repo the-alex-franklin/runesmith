@@ -1,35 +1,36 @@
 import { hydrateRoot } from "react-dom/client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import moment from "moment";
+import dayjs from "dayjs";
 import * as d3 from "d3";
 import { z } from "zod";
 import { pipe } from "./utils/functions/pipe";
-import "virtual:windi.css";
+import "virtual:uno.css";
 
-const initial_data = typeof window !== "undefined" ? window.__INITIAL_DATA__ : null;
-const schema = z.object({
-  date_of_birth: z.string().transform((value) => moment(value)),
-  retirement_age: z.number(),
-  death_age: z.number(),
-  working_annual_income: z.number(),
-  retirment_monthly_expenses: z.number(),
-  tax_rate: z.number(),
-  savings_rate: z.number(),
-  annual_investment_return_pct: z.number(),
-  invested_savings: z.number(),
-});
-type Schema = z.infer<typeof schema>;
+// const initial_data = typeof window !== "undefined" ? window.__INITIAL_DATA__ : null;
+// const schema = z.object({
+//   date_of_birth: z.string().transform((value) => moment(value)),
+//   retirement_age: z.number(),
+//   death_age: z.number(),
+//   working_annual_income: z.number(),
+//   retirment_monthly_expenses: z.number(),
+//   tax_rate: z.number(),
+//   savings_rate: z.number(),
+//   annual_investment_return_pct: z.number(),
+//   invested_savings: z.number(),
+// });
+// type Schema = z.infer<typeof schema>;
 // const parsed_data = schema.nullish().safeParse(initial_data).data;
+
 const parsed_data = {
-  date_of_birth: moment("1991-06-05"),
+  date_of_birth: dayjs("1991-06-05"),
   retirement_age: 65,
-  death_age: 94,
-  working_annual_income: 180_000,
-  retirment_monthly_expenses: 10_000,
-  tax_rate: 0.25,
-  savings_rate: 0.15,
-  annual_investment_return_pct: 0.07,
-  invested_savings: 0,
+  death_age: 77, // average life expectancy in the US
+  working_annual_income: 180_000, // pre-tax, in whole dollars
+  retirment_monthly_expenses: 10_000, // in whole dollars
+  tax_rate: 0.35, // 0-1 range, representing 0% to 100%
+  savings_rate: 0.10, // 0-1 range, representing 0% to 100%
+  annual_investment_return_pct: 0.07, // 0-1 range, representing 0% to 100%
+  invested_savings: 0, // in whole dollars
 };
 
 function money(value: number | null | undefined): string {
@@ -105,10 +106,10 @@ export default function AnimatedChart() {
       invested_savings,
     } = parsed_data;
 
-    const age = moment().diff(date_of_birth, 'months') / 12;
-    const age_moment = moment({ date: date_of_birth.date() });
-    const retirement_moment = moment(date_of_birth).add(retirement_age, 'years');
-    const death_moment = moment(date_of_birth).add(death_age + 1, 'years');
+    const age = dayjs().diff(date_of_birth, 'months') / 12;
+    let age_moment = dayjs().date(date_of_birth.date());
+    const retirement_moment = dayjs(date_of_birth).add(retirement_age, 'years');
+    const death_moment = dayjs(date_of_birth).add(death_age + 1, 'years');
 
     const monthly_return_pct = annual_investment_return_pct / 12;
     const post_tax_monthly_income = (working_annual_income / 12) * (1 - tax_rate);
@@ -116,19 +117,21 @@ export default function AnimatedChart() {
 
     let virtual_savings = clampZero(invested_savings);
     const chart_data: ChartData[] = [{ age, net_worth: virtual_savings, is_retired: false }];
-    while (age_moment.add(1, 'month').isBefore(death_moment, 'month')) {
+    while (true) {
+      age_moment = age_moment.add(1, 'month');
+      if (!age_moment.isBefore(death_moment, 'month')) break;
       const virtual_age = age_moment.diff(date_of_birth, 'years', true);
 
       const income_modifier = chart_data.at(-1)!.is_retired
-        ? -retirment_monthly_expenses
+        ? retirment_monthly_expenses * -1
         : monthly_savings_contribution;
 
-      virtual_savings += virtual_savings * monthly_return_pct + income_modifier;
+      virtual_savings += (virtual_savings * monthly_return_pct) + income_modifier;
 
       chart_data.push({
         age: twoDecimals(virtual_age),
         net_worth: clampZero(virtual_savings),
-        is_retired: age_moment.isSameOrAfter(retirement_moment, 'month'),
+        is_retired: !age_moment.isBefore(retirement_moment, 'month'),
       });
     }
 

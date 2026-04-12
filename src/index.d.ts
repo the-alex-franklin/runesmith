@@ -1,3 +1,5 @@
+declare module 'virtual:uno.css' {}
+
 interface Window {
   __INITIAL_DATA__?: any;
   webkit?: {
