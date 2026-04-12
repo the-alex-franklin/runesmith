@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import dayjs from "dayjs";
 import * as d3 from "d3";
 import { z } from "zod";
-import { pipe } from "./utils/functions/pipe";
+import { pipe } from "@2or3godzillas/utils";
 import "virtual:uno.css";
 
 // const initial_data = typeof window !== "undefined" ? window.__INITIAL_DATA__ : null;
@@ -285,10 +285,11 @@ export default function AnimatedChart() {
       .attr("text-anchor", "middle")
       .attr("font-size", "14px")
       .text(`Net Worth: ${
-      pipe(
-        binarySearch(chart_data, retirement_age).net_worth,
-        money,
-      )}`);
+        pipe(
+          binarySearch(chart_data, retirement_age).net_worth,
+          money,
+        )
+      }`);
   }, []);
 
   useEffect(() => {
